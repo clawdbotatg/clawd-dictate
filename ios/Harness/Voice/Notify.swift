@@ -5,9 +5,9 @@ import UserNotifications
 
 enum Notify {
     static let center = UNUserNotificationCenter.current()
-    /// The simulator can't tap "Allow", so its test runs ask quietly (-voiceTest -1: only that).
+    /// The simulator can't tap "Allow", so its test runs ask quietly (-voiceTest 0: only that).
     static var options: UNAuthorizationOptions {
-        UserDefaults.standard.double(forKey: "voiceTest") != 0 ? [.alert, .sound, .provisional] : [.alert, .sound]
+        UserDefaults.standard.object(forKey: "voiceTest") != nil ? [.alert, .sound, .provisional] : [.alert, .sound]
     }
 
     static func post(id: String, title: String, body: String, category: String = "", info: [String: String] = [:]) {

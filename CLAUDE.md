@@ -156,7 +156,7 @@ again sends. The server half (transcribe, pick the project, to-dos, questions) i
 - Log: `voice …` lines in the harness app's `Library/web.log` (pull command in
   `WebView.swift`).
 - Simulator: `simctl launch <sim> com.clawd.dictate.harness -voiceTest 3` presses
-  twice (needs the Mac's mic permission, or it hangs); `-voiceTest -1` only skips
+  twice (needs the Mac's mic permission, or it hangs); `-voiceTest 0` only skips
   the notification prompt. A leftover `.aac` in `Application Support/voice-notes`
   older than a minute is sent on launch.
 - Build scheme `ClawdHarness`, app `ClawdHarness.app`. It needs the explicit
