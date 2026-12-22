@@ -67,6 +67,9 @@ before guessing at any phone problem.
   voice playing in the harness app can still do it — a known cost.
 - The keyboard is a plain QWERTY with a bar on top (red dot = listening).
   It auto-starts when it appears. Each keyboard owns a UUID and a text-field/cursor anchor; no adoption by age. A field/cursor/context change ends that dictation and starts a new one in the new field at once (clicking into a box means record); Return ALWAYS stops (next document or keyboard re-show restarts). Start/stop mailbox commands use that same UUID; wake URLs carry it as `?id=…`. Typing a key commits the interim before appending.
+- **Build + install: `sh ios/install-phone.sh [ClawdHarness|ClawdDictate]`** (12-22).
+  It signs with an App Store Connect API key (`clawd-build`), so Xcode never has
+  to be signed in; phone unlocked, USB or same Wi-Fi. By hand:
 - Build: `sh ios/gen-secrets.sh` (Secrets.swift, gitignored — from `~/.config/clawd-dictate/env`: HARNESS_URL, CAL_URL, SLOP_URL, DEEPGRAM_API_KEY, DOCS_CREDENTIAL) → `cd ios &&
   xcodegen generate` → `xcodebuild -scheme ClawdDictate -derivedDataPath build
   -destination 'id=00008150-001205C63A04401C' -allowProvisioningUpdates build`
@@ -159,5 +162,5 @@ again sends. The server half (transcribe, pick the project, to-dos, questions) i
   twice (needs the Mac's mic permission, or it hangs); `-voiceTest 0` only skips
   the notification prompt. A leftover `.aac` in `Application Support/voice-notes`
   older than a minute is sent on launch.
-- Build scheme `ClawdHarness`, app `ClawdHarness.app`. It needs the explicit
-  profile (passkey = Associated Domains), so Xcode must be signed in.
+- Install: `sh ios/install-phone.sh`. The app needs the explicit
+  profile (passkey = Associated Domains), which `install-phone.sh` fetches with the API key.
