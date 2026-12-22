@@ -7,6 +7,7 @@
 //      `mediaTypesRequiringUserActionForPlayback = []` it would be silent;
 //   3. links — the page opens PRs / breakouts with window.open + target=_blank;
 //      a WKWebView drops those unless `createWebViewWith` hands them to Safari.
+import Combine
 import SwiftUI
 import WebKit
 
@@ -42,6 +43,7 @@ struct WebView: UIViewRepresentable {
         wv.allowsBackForwardNavigationGestures = false           // hash routing; an edge swipe would leave the app's page
         context.coordinator.glasses.webView = wv
         wv.load(URLRequest(url: url))
+        context.coordinator.watchRoutes(wv)
         return wv
     }
 
@@ -51,6 +53,26 @@ struct WebView: UIViewRepresentable {
         let home: URL
         let glasses: GlassesBridge
         init(home: URL, glasses: GlassesBridge) { self.home = home; self.glasses = glasses }
+
+        // 5. a tapped voice-note notification opens its session: the page routes on
+        //    its hash. Held until the first load is done.
+        private var loaded = false
+        private var routes: AnyCancellable?
+        private weak var web: WKWebView?
+        @MainActor func watchRoutes(_ wv: WKWebView) {
+            web = wv
+            routes = Router.shared.$path.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.takeRoute() }
+        }
+        @MainActor private func takeRoute() {
+            guard loaded, let web, let p = Router.shared.path, let i = p.firstIndex(of: "#"),
+                  let d = try? JSONEncoder().encode(String(p[i...])), let js = String(data: d, encoding: .utf8) else { return }
+            Router.shared.path = nil
+            web.evaluateJavaScript("location.hash = \(js)")
+        }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            loaded = true
+            takeRoute()
+        }
 
         static let consoleHook = """
         (() => {

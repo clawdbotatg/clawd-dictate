@@ -5,6 +5,7 @@
 #   SLOP_URL=https://…         the 💻 key
 #   DEEPGRAM_API_KEY=…         (falls back to clawd-harness/.clawd-harness.env)
 #   DOCS_CREDENTIAL=…          the phone's read-only relay credential
+#   VOICE_TOKEN=…              🎙 voice notes: the relay's fleet/.clawd-fleet.voice.token
 # Also writes ios/Harness/Harness.entitlements (gitignored): Associated Domains
 #   webcredentials:<HARNESS_URL host> — what lets the ClawdHarness web view use
 #   the fleet passkey (the relay names the app back in FLEET_AASA_APPS).
@@ -38,6 +39,7 @@ with open(os.path.join(here, "Shared", "Secrets.swift"), "w") as f:
     f.write("enum Secrets {\n")
     f.write(f"    static let deepgramKey = {q(key)}\n")
     f.write(f"    static let docsCredential = {q(env.get('DOCS_CREDENTIAL', ''))}\n")
+    f.write(f"    static let voiceToken = {q(env.get('VOICE_TOKEN', ''))}\n")
     f.write(f"    static let relay = {q(env['HARNESS_URL'].rstrip('/'))}\n")
     f.write(f"    static let calURL = {q(env['CAL_URL'])}\n")
     f.write(f"    static let slopURL = {q(env['SLOP_URL'])}\n")

@@ -9,6 +9,7 @@ shared word list (Codex, ethskills, clawd…) plus hard replace rules
 | harness mic (🎤 / space-hold) | `clawd-harness/index.html` | page's own WebSocket to Deepgram |
 | **Mac**: `clawd-dictate.app` | `dictate.py`, `app/`, `install.sh` | double-tap Control → Deepgram → typed live into the field that had focus at the start (`Focus` anchor: AX element + window title; a move ends that dictation and starts a new one where the cursor is; ); one Control tap, Enter or Escape stops |
 | **iPhone**: `clawd keys` keyboard + `clawd dictate` app | `ios/` | keyboard asks the app; the app records |
+| **iPhone**: 🎙 voice note (Action Button) | `ios/Harness/Voice/`, `ios/VoiceWidget/` | records a file, the relay's `/notes/add` does the rest |
 | **iPhone**: `clawd harness` app | `ios/Harness/` | the harness PAGE in a native web view — same 🎤, no per-launch mic prompt |
 
 **`EXPECTATIONS.md` is the contract** (Austin, 09-17): always listening, one
@@ -137,3 +138,26 @@ before guessing at any phone problem.
 - Plain English, few words, no slop.
 
 - **Nothing personal in the repo**: no keys, no credentials, and no URLs of Austin's (relay, calendar links). They live in `~/.config/clawd-dictate/env` (HARNESS_URL, CAL_URL, SLOP_URL, …). History was rewritten once (2026-09-15) to scrub URLs — keep it that way.
+
+## 🎙 Voice notes (`ios/Harness/Voice`, 2026-12-22)
+
+Action Button → `VoiceNoteIntent` → `VoiceNote.toggle()`: press records, press
+again sends. The server half (transcribe, pick the project, to-dos, questions) is
+`clawd-harness/controller/voicenotes.py`; see its CONTROLLER.md section.
+
+- An `AudioRecordingIntent` must show a Live Activity (`ios/VoiceWidget`) or iOS
+  stops the recording. The app can be launched with no screen: never prompt there.
+- The audio session is mixable (`.duckOthers`): a background app that would
+  interrupt others is refused the mic.
+- The file is deleted only after the relay has it. No signal → `Outbox`
+  (background URLSession). The file name is the note id, so resending is safe.
+- `VOICE_TOKEN` in `~/.config/clawd-dictate/env` = `fleet/.clawd-fleet.voice.token`
+  on the relay box.
+- Log: `voice …` lines in the harness app's `Library/web.log` (pull command in
+  `WebView.swift`).
+- Simulator: `simctl launch <sim> com.clawd.dictate.harness -voiceTest 3` presses
+  twice (needs the Mac's mic permission, or it hangs); `-voiceTest -1` only skips
+  the notification prompt. A leftover `.aac` in `Application Support/voice-notes`
+  older than a minute is sent on launch.
+- Build scheme `ClawdHarness`, app `ClawdHarness.app`. It needs the explicit
+  profile (passkey = Associated Domains), so Xcode must be signed in.

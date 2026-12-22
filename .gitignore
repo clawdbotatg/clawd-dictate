@@ -5,6 +5,8 @@ clawd-dictate.app/
 ios/Shared/Secrets.swift
 ios/*.xcodeproj
 ios/build/
+ios/build-sim/
 ios/DerivedData/
 ios/Harness/Harness.entitlements
 ios/Harness/Info.plist
+ios/VoiceWidget/Info.plist

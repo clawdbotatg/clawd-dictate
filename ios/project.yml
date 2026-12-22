@@ -9,6 +9,8 @@
 #   ClawdKeys     — the keyboard. One mic key + live text; tap → asks the app
 #                   (Darwin notification) or launches it (clawddictate://start)
 #                   the first time; inserts what the app transcribes.
+#   ClawdVoice    — ClawdHarness's widget extension: the 🎙 voice note Live Activity
+#                   and Control button. The recording itself runs in ClawdHarness.
 #   ClawdHarness  — the harness page in a native WKWebView (ios/Harness). Exists
 #                   because a home-screen PWA re-asks for the mic on every launch;
 #                   the app is asked once by iOS and grants the page itself.
@@ -86,9 +88,32 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.clawd.dictate.ios.keyboard
         SKIP_INSTALL: true
+  ClawdVoice:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: VoiceWidget
+      - path: Harness/Voice/VoiceIntent.swift
+    info:
+      path: VoiceWidget/Info.plist
+      properties:
+        CFBundleDisplayName: clawd voice
+        CFBundleName: ClawdVoice
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.clawd.dictate.harness.voice
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) VOICE_WIDGET
+        SKIP_INSTALL: true
   ClawdHarness:
     type: application
     platform: iOS
+    deploymentTarget: "18.0"    # AudioRecordingIntent (the Action Button starting the mic)
+    dependencies:
+      - target: ClawdVoice
+        embed: true
     sources:
       - path: Harness
       - path: Shared/Secrets.swift
@@ -99,6 +124,7 @@ targets:
       properties:
         CFBundleDisplayName: clawd harness
         UIBackgroundModes: [bluetooth-central, audio]
+        NSSupportsLiveActivities: true
         NSBluetoothAlwaysUsageDescription: Connects to your Even G1 glasses.
         NSSpeechRecognitionUsageDescription: Turns what you say (AirPods or phone mic) into text for your sessions.
         CFBundleName: ClawdHarness

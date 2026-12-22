@@ -9,7 +9,9 @@
 // this app (FLEET_AASA_APPS on the box) and Harness.entitlements (generated,
 // gitignored) carries `webcredentials:<relay host>` — without BOTH, WebAuthn in
 // a WKWebView fails with NotAllowedError and the passkey gate never opens.
+import AVFAudio
 import SwiftUI
+import UserNotifications
 
 /// No third-party keyboards in THIS app (Austin, 09-18: "I wasn't using it
 /// here anyway"): the clawd keyboard auto-dictates whenever it appears, so a
@@ -17,6 +19,17 @@ import SwiftUI
 /// SECOND dictation of the same speech through the dictate app — two engines
 /// writing one box (the sixfold interim), and a fight over the microphone.
 final class HarnessAppDelegate: NSObject, UIApplicationDelegate {
+    // 🎙 voice notes (Voice/). This also runs when the Action Button launches the app
+    // with no UI, so nothing here may assume a screen.
+    func application(_ app: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        Notify.center.delegate = self
+        Notify.setUp()
+        Outbox.shared.resume()
+        return true
+    }
+    func application(_ app: UIApplication, handleEventsForBackgroundURLSession id: String, completionHandler: @escaping () -> Void) {
+        if id == Outbox.sessionID { Outbox.shared.wake = completionHandler } else { completionHandler() }
+    }
     func application(_ application: UIApplication, shouldAllowExtensionPointIdentifier id: UIApplication.ExtensionPointIdentifier) -> Bool {
         id != .keyboard
     }
@@ -25,6 +38,8 @@ final class HarnessAppDelegate: NSObject, UIApplicationDelegate {
 @main
 struct ClawdHarnessApp: App {
     @UIApplicationDelegateAdaptor(HarnessAppDelegate.self) private var delegate
+    @Environment(\.scenePhase) private var phase
+    @ObservedObject private var router = Router.shared
     var body: some Scene {
         WindowGroup {
             WebView(url: URL(string: Secrets.relay + "/")!)
@@ -33,6 +48,17 @@ struct ClawdHarnessApp: App {
                 .background(Color.black)
                 .preferredColorScheme(.dark)     // light status-bar text over the black page
                 .persistentSystemOverlays(.hidden)
+                .sheet(isPresented: $router.notesShown) { NotesSheet(focus: router.focus) }
+                .onChange(of: phase, initial: true) { _, now in
+                    guard now == .active else { return }
+                    Task {
+                        // asked here, with a screen: the Action Button can't show a prompt
+                        VoiceNote.shared.appActive()
+                        _ = await AVAudioApplication.requestRecordPermission()
+                        _ = try? await Notify.center.requestAuthorization(options: Notify.options)
+                        await router.offerWaiting()
+                    }
+                }
         }
     }
 }
