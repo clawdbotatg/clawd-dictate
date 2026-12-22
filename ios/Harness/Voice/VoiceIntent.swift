@@ -10,9 +10,18 @@ struct VoiceNoteIntent: AudioRecordingIntent, LiveActivityIntent {
     static var title: LocalizedStringResource = "Voice note"
     static var description = IntentDescription("Records a note and sends it to the right project. Run it again to stop.")
 
+    /// The mic starts in the background, right away; then the app comes up to show the
+    /// words. On a locked phone that second half may not happen, and the note is
+    /// already recording either way.
+    static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
+
     @MainActor func perform() async throws -> some IntentResult {
         #if !VOICE_WIDGET
         await VoiceNote.shared.toggle()
+        if VoiceNote.shared.isRecording && !VoiceNote.shared.onScreen {
+            do { try await continueInForeground(alwaysConfirm: false) }
+            catch { WebView.Coordinator.log("voice not brought to front: \(error)") }
+        }
         #endif
         return .result()
     }

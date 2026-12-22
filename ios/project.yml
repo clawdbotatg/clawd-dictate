@@ -91,7 +91,7 @@ targets:
   ClawdVoice:
     type: app-extension
     platform: iOS
-    deploymentTarget: "18.0"
+    deploymentTarget: "26.0"
     sources:
       - path: VoiceWidget
       - path: Harness/Voice/VoiceIntent.swift
@@ -110,7 +110,7 @@ targets:
   ClawdHarness:
     type: application
     platform: iOS
-    deploymentTarget: "18.0"    # AudioRecordingIntent (the Action Button starting the mic)
+    deploymentTarget: "26.0"    # AudioRecordingIntent + continueInForeground (🎙 the Action Button)
     dependencies:
       - target: ClawdVoice
         embed: true

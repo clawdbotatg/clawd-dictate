@@ -148,6 +148,11 @@ Action Button → `VoiceNoteIntent` → `VoiceNote.toggle()`: press records, pre
 again sends. The server half (transcribe, pick the project, to-dos, questions) is
 `clawd-harness/controller/voicenotes.py`; see its CONTROLLER.md section.
 
+- **Press = the app opens and shows his words live, then the answer** (Austin,
+  12-22; not a notification). The mic starts first, in the background, then
+  `continueInForeground` brings up `VoiceScreen`. Notifications are only for when
+  the app isn't on screen. Live words (`LiveText`, Deepgram) are display only: the
+  note is the recorded file.
 - An `AudioRecordingIntent` must show a Live Activity (`ios/VoiceWidget`) or iOS
   stops the recording. The app can be launched with no screen: never prompt there.
 - The audio session is mixable (`.duckOthers`): a background app that would

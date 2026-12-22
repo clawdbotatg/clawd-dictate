@@ -19,10 +19,19 @@ struct VoiceShortcuts: AppShortcutsProvider {
 }
 
 @MainActor
-final class VoiceNote: NSObject, AVAudioRecorderDelegate {
+final class VoiceNote: NSObject, ObservableObject, AVAudioRecorderDelegate {
     static let shared = VoiceNote()
     static let maxLength: TimeInterval = 600
     private static let tooShort: TimeInterval = 0.8      // a slip of the thumb
+
+    /// What the full-screen view shows (VoiceScreen).
+    enum Screen {
+        case hidden, recording(Date), sending, result(Note), message(String)
+    }
+    @Published var screen: Screen = .hidden
+    @Published var live = LiveText()
+    var isRecording: Bool { recorder != nil }
+    var onScreen: Bool { UIApplication.shared.applicationState == .active }
 
     private var recorder: AVAudioRecorder?
     private var id = ""
@@ -76,9 +85,14 @@ final class VoiceNote: NSObject, AVAudioRecorderDelegate {
             log("start failed: \(error) state=\(UIApplication.shared.applicationState.rawValue)")
             try? FileManager.default.removeItem(at: Self.file(id))
             await finishActivity("Couldn't start the mic")
+            if onScreen { return screen = .message("Couldn't start the mic.") }
             return Notify.cantRecord("Couldn't start the mic. Tap to record.")
         }
         AudioServicesPlaySystemSound(1519)               // a tick: talk now
+        screen = .recording(began)
+        UIApplication.shared.isIdleTimerDisabled = true
+        live = LiveText()
+        live.start()                                     // only for show: the note is the recorded file
         log("recording \(id.prefix(8)) after \(Int(Date().timeIntervalSince(began) * 1000)) ms, state=\(UIApplication.shared.applicationState.rawValue)")
         observers = [NotificationCenter.default.addObserver(
             forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { n in
@@ -99,6 +113,15 @@ final class VoiceNote: NSObject, AVAudioRecorderDelegate {
         finish(length: length)
     }
 
+    /// The view's ✕ while recording: nothing is sent.
+    func cancel() {
+        recorder?.delegate = nil
+        recorder?.stop()
+        guard recorder != nil else { return screen = .hidden }
+        recorder = nil
+        finish(length: 0)
+    }
+
     /// Hit the length cap, or the encoder died: send what there is.
     nonisolated func audioRecorderDidFinishRecording(_ r: AVAudioRecorder, successfully ok: Bool) {
         Task { @MainActor in
@@ -112,6 +135,9 @@ final class VoiceNote: NSObject, AVAudioRecorderDelegate {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
         let note = id
+        live.stop()
+        UIApplication.shared.isIdleTimerDisabled = false
+        screen = length < Self.tooShort ? .hidden : .sending
         AudioServicesPlaySystemSound(1519)
         // Ask for time BEFORE letting go of the audio session, or iOS suspends us here.
         let bg = Background("voice note")
@@ -137,7 +163,9 @@ final class VoiceNote: NSObject, AVAudioRecorderDelegate {
         } catch {
             log("upload \(note.prefix(8)): \(error)")
             Outbox.shared.sendLater(note)
-            Notify.post(id: note, title: "Voice note saved", body: "It sends when you have a connection.")
+            show(.message("Saved. It sends when you have a connection.")) {
+                Notify.post(id: note, title: "Voice note saved", body: "It sends when you have a connection.")
+            }
             return await finishActivity("Saved. Sends when you're online.")
         }
         await follow(note)
@@ -147,14 +175,27 @@ final class VoiceNote: NSObject, AVAudioRecorderDelegate {
     /// sends it to Telegram a minute later (it only hears "seen" from here).
     func follow(_ note: String) async {
         do {
-            guard let n = try await NotesAPI.settle(note) else { return await finishActivity("Sent") }
+            guard let n = try await NotesAPI.settle(note) else {
+                show(.message("Sent. It's taking a while, so the result comes as a notification.")) {}
+                return await finishActivity("Sent")
+            }
             log("\(note.prefix(8)) \(n.status) \(n.project ?? "")")
-            Notify.result(n)
+            show(.result(n)) { Notify.result(n) }
             await finishActivity(n.headline)
             _ = try? await NotesAPI.act(note, "seen")
         } catch {
             log("follow \(note.prefix(8)): \(error)")
+            show(.message("Sent. Couldn't get the result, so it comes as a notification.")) {}
             await finishActivity("Sent")
+        }
+    }
+
+    /// On screen if he's looking at the app, else as a notification. A new
+    /// recording on the screen is never replaced by an older note's result.
+    private func show(_ s: Screen, orNotify notify: () -> Void) {
+        if onScreen && !isRecording { screen = s } else {
+            if !isRecording { screen = .hidden }
+            notify()
         }
     }
 

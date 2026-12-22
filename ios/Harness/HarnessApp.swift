@@ -40,6 +40,7 @@ struct ClawdHarnessApp: App {
     @UIApplicationDelegateAdaptor(HarnessAppDelegate.self) private var delegate
     @Environment(\.scenePhase) private var phase
     @ObservedObject private var router = Router.shared
+    @ObservedObject private var voice = VoiceNote.shared
     var body: some Scene {
         WindowGroup {
             WebView(url: URL(string: Secrets.relay + "/")!)
@@ -48,6 +49,7 @@ struct ClawdHarnessApp: App {
                 .background(Color.black)
                 .preferredColorScheme(.dark)     // light status-bar text over the black page
                 .persistentSystemOverlays(.hidden)
+                .overlay { VoiceScreen(voice: voice) }
                 .sheet(isPresented: $router.notesShown) { NotesSheet(focus: router.focus) }
                 .onChange(of: phase, initial: true) { _, now in
                     guard now == .active else { return }
