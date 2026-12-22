@@ -35,6 +35,7 @@ final class VoiceNote: NSObject, ObservableObject, AVAudioRecorderDelegate {
 
     private var recorder: AVAudioRecorder?
     private var id = ""
+    private var began = Date()
     private var activity: Activity<VoiceNoteActivity>?
     private var observers: [NSObjectProtocol] = []
     private var tested = false
@@ -64,6 +65,7 @@ final class VoiceNote: NSObject, ObservableObject, AVAudioRecorderDelegate {
         }
         id = UUID().uuidString.lowercased()
         let began = Date()
+        self.began = began
         do {
             activity = try Activity.request(attributes: VoiceNoteActivity(started: began),
                                             content: .init(state: .init(phase: .recording), staleDate: nil))
@@ -106,11 +108,11 @@ final class VoiceNote: NSObject, ObservableObject, AVAudioRecorderDelegate {
             Task { await endStaleActivities() }
             return
         }
-        let length = r.currentTime
+        if !r.isRecording { log("the recorder had already stopped") }
         recorder = nil
         r.delegate = nil
         r.stop()
-        finish(length: length)
+        finish()
     }
 
     /// The view's ✕ while recording: nothing is sent.
@@ -119,7 +121,7 @@ final class VoiceNote: NSObject, ObservableObject, AVAudioRecorderDelegate {
         recorder?.stop()
         guard recorder != nil else { return screen = .hidden }
         recorder = nil
-        finish(length: 0)
+        finish(cancelled: true)
     }
 
     /// Hit the length cap, or the encoder died: send what there is.
@@ -127,25 +129,30 @@ final class VoiceNote: NSObject, ObservableObject, AVAudioRecorderDelegate {
         Task { @MainActor in
             guard self.recorder === r else { return }
             self.recorder = nil
-            self.finish(length: Self.maxLength)
+            self.finish()
         }
     }
 
-    private func finish(length: TimeInterval) {
+    /// The length is the clock's, never the recorder's: `currentTime` reads 0 once iOS
+    /// has stopped it (a call), and a note deleted on that is his words lost.
+    private func finish(cancelled: Bool = false) {
+        let length = Date().timeIntervalSince(began)
+        let drop = cancelled || length < Self.tooShort
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
         let note = id
         live.stop()
         UIApplication.shared.isIdleTimerDisabled = false
-        screen = length < Self.tooShort ? .hidden : .sending
+        screen = drop ? .hidden : .sending
         AudioServicesPlaySystemSound(1519)
         // Ask for time BEFORE letting go of the audio session, or iOS suspends us here.
         let bg = Background("voice note")
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        log("stopped \(note.prefix(8)) \(String(format: "%.1f", length)) s")
+        let bytes = (try? FileManager.default.attributesOfItem(atPath: Self.file(note).path)[.size] as? Int) ?? 0
+        log("\(cancelled ? "cancelled" : "stopped") \(note.prefix(8)) \(String(format: "%.1f", length)) s, \(bytes) bytes")
         Task {
             defer { bg.end() }
-            if length < Self.tooShort {
+            if drop {
                 try? FileManager.default.removeItem(at: Self.file(note))
                 return await finishActivity(nil)
             }

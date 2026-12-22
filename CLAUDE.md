@@ -157,6 +157,8 @@ again sends. The server half (transcribe, pick the project, to-dos, questions) i
   stops the recording. The app can be launched with no screen: never prompt there.
 - The audio session is mixable (`.duckOthers`): a background app that would
   interrupt others is refused the mic.
+- Never judge a note by `recorder.currentTime`: it reads 0 once iOS has stopped the
+  recorder. Only Cancel or a press under 0.8 s (clock time) deletes one.
 - The file is deleted only after the relay has it. No signal → `Outbox`
   (background URLSession). The file name is the note id, so resending is safe.
 - `VOICE_TOKEN` in `~/.config/clawd-dictate/env` = `fleet/.clawd-fleet.voice.token`
