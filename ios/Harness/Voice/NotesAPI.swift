@@ -1,4 +1,5 @@
 // 🎙 The relay's voice-note routes (clawd-harness controller/voicenotes.py).
+// Compiled into the phone app and the watch app.
 import Foundation
 
 struct Note: Codable, Identifiable {
@@ -8,7 +9,7 @@ struct Note: Codable, Identifiable {
     }
     let id: String
     let status: String              // queued | working | started | ask | empty | failed | dropped
-    var kind: String?               // session | todo | question
+    var kind: String?               // session | todo | question | reply
     var text: String?, raw: String?, error: String?, project: String?, path: String?, answer: String?
     var todos: [String]?
     var choices: [Choice]?
@@ -23,6 +24,7 @@ struct Note: Codable, Identifiable {
             if kind == "todo" { return "☑ Added to your todo list" }
             if let a = answer, !a.isEmpty { return a }
             if kind == "question" { return "❓ Looking it up" }
+            if kind == "reply" { return "Sent" }
             return "→ \(project ?? "a new session")"
         case "ask": return "Which project?"
         case "empty": return "Didn't hear anything"
@@ -39,6 +41,13 @@ struct Note: Codable, Identifiable {
 
 struct NoteList: Codable { var waiting: [Note], recent: [Note], projects: [Note.Choice] }
 
+/// The session a note started, as text (for the watch: it can't show the harness page).
+struct NoteSession: Codable {
+    struct Turn: Codable { let who: String, text: String }      // you | claude
+    var title: String, project: String, status: String, tool: String
+    var turns: [Turn]
+}
+
 enum NotesAPI {
     struct Failure: LocalizedError { let code: Int; let msg: String; var errorDescription: String? { msg } }
 
@@ -51,8 +60,9 @@ enum NotesAPI {
         return r
     }
 
-    static func uploadRequest(_ id: String) -> URLRequest {
-        var r = request("POST", "/notes/add", query: ["id": id])
+    /// `to`: the note whose session this is a reply to.
+    static func uploadRequest(_ id: String, to: String = "") -> URLRequest {
+        var r = request("POST", "/notes/add", query: to.isEmpty ? ["id": id] : ["id": id, "to": to])
         r.setValue("audio/aac", forHTTPHeaderField: "Content-Type")
         return r
     }
@@ -66,12 +76,16 @@ enum NotesAPI {
         return try JSONDecoder().decode(T.self, from: data)
     }
 
-    static func upload(_ id: String, file: URL) async throws -> Note {
-        let (d, r) = try await URLSession.shared.upload(for: uploadRequest(id), fromFile: file)
+    static func upload(_ id: String, file: URL, to: String = "") async throws -> Note {
+        let (d, r) = try await URLSession.shared.upload(for: uploadRequest(id, to: to), fromFile: file)
         return try decode(d, r)
     }
     static func one(_ id: String) async throws -> Note {
         let (d, r) = try await URLSession.shared.data(for: request("GET", "/notes/one", query: ["id": id]))
+        return try decode(d, r)
+    }
+    static func session(_ id: String) async throws -> NoteSession {
+        let (d, r) = try await URLSession.shared.data(for: request("GET", "/notes/session", query: ["id": id]))
         return try decode(d, r)
     }
     static func list() async throws -> NoteList {

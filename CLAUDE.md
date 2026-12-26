@@ -10,6 +10,7 @@ shared word list (Codex, ethskills, clawd…) plus hard replace rules
 | **Mac**: `clawd-dictate.app` | `dictate.py`, `app/`, `install.sh` | double-tap Control → Deepgram → typed live into the field that had focus at the start (`Focus` anchor: AX element + window title; a move ends that dictation and starts a new one where the cursor is; ); one Control tap, Enter or Escape stops |
 | **iPhone**: `clawd keys` keyboard + `clawd dictate` app | `ios/` | keyboard asks the app; the app records |
 | **iPhone**: 🎙 voice note (Action Button) | `ios/Harness/Voice/`, `ios/VoiceWidget/` | records a file, the relay's `/notes/add` does the rest |
+| **Apple Watch**: `clawd` app + watch-face button | `ios/Watch/`, `ios/WatchWidget/` | voice notes on the wrist: talk, answer, read the session, reply |
 | **iPhone**: `clawd harness` app | `ios/Harness/` | the harness PAGE in a native web view — same 🎤, no per-launch mic prompt |
 
 **`EXPECTATIONS.md` is the contract** (Austin, 09-17): always listening, one
@@ -171,3 +172,19 @@ again sends. The server half (transcribe, pick the project, to-dos, questions) i
   older than a minute is sent on launch.
 - Install: `sh ios/install-phone.sh`. The app needs the explicit
   profile (passkey = Associated Domains), which `install-phone.sh` fetches with the API key.
+
+## ⌚ Watch app (`ios/Watch`, 2026-12-25)
+
+Same voice notes, from the wrist. It talks to the relay itself (`NotesAPI.swift` is
+shared with the phone app). watchOS has no web view, so it is not the harness page:
+`SessionScreen` reads the session a note started (`/notes/session`) and replies to
+it (`/notes/add?to=`). It can only reach sessions a note started.
+
+- Start: the watch-face button (`WatchWidget`, opens `clawdwatch://record`), or Talk
+  in the app. Double tap = the red button on every screen.
+- No live words: watchOS limits web sockets to a few kinds of app. They come back with the result.
+- Sessions open under the recording cover (`Recorder.path`), never inside it, or a
+  reply's recording is hidden.
+- Install: `sh ios/install-phone.sh ClawdWatch` with the watch paired and in Developer Mode.
+- Simulator: `-voiceTest 3` records 3 s and sends; `-openNote <id>` opens that note's
+  session (both together = a reply).

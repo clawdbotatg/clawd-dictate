@@ -10,3 +10,5 @@ ios/DerivedData/
 ios/Harness/Harness.entitlements
 ios/Harness/Info.plist
 ios/VoiceWidget/Info.plist
+ios/Watch/Info.plist
+ios/WatchWidget/Info.plist
